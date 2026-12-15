@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Clients - Stock</title>
+  <title>Clients - StockFlow</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body data-page="clients">
@@ -16,7 +16,7 @@
             <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
             <line x1="12" y1="22.08" x2="12" y2="12" />
           </svg>
-          <span>Stock</span>
+          <span>StockFlow</span>
         </div>
         <ul class="nav-list">
           <li><a class="nav-link" href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" /><line x1="8" y1="21" x2="16" y2="21" /><line x1="12" y1="17" x2="12" y2="21" /></svg><span>POS</span></a></li>
@@ -36,6 +36,17 @@
             <input id="globalSearch" type="search" placeholder="Search clients by name or phone..." />
           </div>
         </div>
+        <table>
+  <thead>
+    <tr>
+      <th>Buyer Name</th>
+      <th>Phone</th>
+      <th>Balance Due</th>
+      <th>Action</th>
+    </tr>
+  </thead>
+  <tbody id="clientsBody"></tbody>
+</table>
       </header>
       <main class="content">
         <div class="two-col">
@@ -47,7 +58,6 @@
                   <th>Buyer Name</th>
                   <th>Phone</th>
                   <th>Balance Due</th>
-                  <th>Action</th>
                 </tr>
               </thead>
               <tbody id="clientsBody"></tbody>
@@ -58,11 +68,11 @@
             <form id="addClientForm">
               <div class="form-row">
                 <label for="clientName">Full Name</label>
-                <input id="clientName" name="name" type="text" required />
+                <input id="clientName" type="text" required />
               </div>
               <div class="form-row">
                 <label for="clientPhone">Phone Number</label>
-                <input id="clientPhone" name="phone" type="text" />
+                <input id="clientPhone" type="text" />
               </div>
               <button class="btn btn-primary" type="submit">Add Client</button>
             </form>

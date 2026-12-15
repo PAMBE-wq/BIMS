@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>History - Stock</title>
+  <title>History - StockFlow</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body data-page="history">
@@ -16,7 +16,7 @@
             <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
             <line x1="12" y1="22.08" x2="12" y2="12" />
           </svg>
-          <span>Stock</span>
+          <span>StockFlow</span>
         </div>
         <ul class="nav-list">
           <li><a class="nav-link" href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" /><line x1="8" y1="21" x2="16" y2="21" /><line x1="12" y1="17" x2="12" y2="21" /></svg><span>POS</span></a></li>
@@ -53,24 +53,24 @@
             <tbody id="salesHistoryBody"></tbody>
           </table>
         </section>
-
-        <section class="card">
-          <div class="card-header"><h2 class="card-title">Debt Payments Log</h2></div>
-          <table>
-            <thead>
-              <tr>
-                <th>Client</th>
-                <th>Amount Paid</th>
-                <th>Note</th>
-                <th>Date</th>
-              </tr>
-            </thead>
-            <tbody id="paymentsBody"></tbody>
-          </table>
-        </section>
-
         <section class="card">
           <div class="card-header"><h2 class="card-title">Stock Movements Log</h2></div>
+
+          <section class="card">
+            <div class="card-header"><h2 class="card-title">Debt Payments Log</h2></div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Client</th>
+                  <th>Amount Paid</th>
+                  <th>Note</th>
+                  <th>Date</th>
+                </tr>
+              </thead>
+              <tbody id="paymentsBody"></tbody>
+            </table>
+          </section>
+
           <table>
             <thead>
               <tr>
