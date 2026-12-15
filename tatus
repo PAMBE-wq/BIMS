@@ -1,0 +1,6 @@
+[33md61fe17[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m)[m update all pages
+[33mcea0b37[m[33m ([m[1;31morigin/main[m[33m)[m Update StockFlow server, schema, and public UI
+[33mc1eff97[m Update StockFlow server, schema, and public UI
+[33mad8804a[m Add Sign In and Sign Up tabs to auth modal
+[33mdd90fd2[m Add Sign In and Sign Up tabs to auth modal
+[33m6a42753[m fix railway build - clean repo and fix package.json
