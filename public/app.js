@@ -36,8 +36,8 @@ function showToast(msg, isError = false) {
   div.textContent = msg;
   div.style.cssText = `
     position: fixed;
-    bottom: 20px;
-    right: 20px;
+    bottom: 82px;
+    right: 22px;
     z-index: 99999;
     padding: 12px 16px;
     border-radius: 8px;
@@ -50,8 +50,11 @@ function showToast(msg, isError = false) {
   setTimeout(() => div.remove(), 3500);
 }
 
-function openAuthModal(message = "Sign in to your StockFlow account") {
+function openAuthModal(message = "Sign in or create a StockFlow account") {
+  if (document.body?.dataset?.page === "login") return;
   if (document.querySelector("#sfAuthModal")) return;
+
+  let mode = "login";
 
   const modal = document.createElement("div");
   modal.id = "sfAuthModal";
@@ -67,43 +70,83 @@ function openAuthModal(message = "Sign in to your StockFlow account") {
   `;
 
   modal.innerHTML = `
-    <div style="background:#fff;color:#0f172a;width:100%;max-width:380px;border-radius:12px;padding:24px;box-shadow:0 20px 40px rgba(0,0,0,0.25);">
-      <h3 style="margin:0 0 6px 0;font-size:18px;">StockFlow Sign In</h3>
-      <p style="margin:0 0 16px 0;font-size:13px;color:#475569;">${escapeHtml(message)}</p>
-      <form id="sfLoginForm" style="display:flex;flex-direction:column;gap:12px;">
-        <input id="sfLoginEmail" type="email" required placeholder="Email address" style="padding:10px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;" />
-        <input id="sfLoginPassword" type="password" required minlength="6" placeholder="Password" style="padding:10px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;" />
-        <button type="submit" style="padding:10px 14px;border:none;border-radius:8px;background:#2563eb;color:#fff;font-weight:600;cursor:pointer;">Sign In</button>
+    <div style="background:#fff;color:#0f172a;width:100%;max-width:390px;border-radius:12px;padding:24px;box-shadow:0 20px 40px rgba(0,0,0,0.25);">
+      <div style="display:flex;gap:8px;margin-bottom:16px;background:#f1f5f9;padding:4px;border-radius:10px;">
+        <button type="button" id="sfTabLogin" style="flex:1;padding:8px;border:none;border-radius:8px;background:#ffffff;color:#0f172a;font-weight:700;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,0.1);">Sign In</button>
+        <button type="button" id="sfTabSignup" style="flex:1;padding:8px;border:none;border-radius:8px;background:transparent;color:#475569;font-weight:600;cursor:pointer;">Sign Up</button>
+      </div>
+      <h3 id="sfAuthTitle" style="margin:0 0 6px 0;font-size:18px;">StockFlow Sign In</h3>
+      <p id="sfAuthSubtitle" style="margin:0 0 16px 0;font-size:13px;color:#475569;">${escapeHtml(message)}</p>
+      <form id="sfAuthForm" style="display:flex;flex-direction:column;gap:12px;">
+        <input id="sfAuthEmail" type="email" required placeholder="Email address" style="padding:10px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;" />
+        <input id="sfAuthPassword" type="password" required minlength="6" placeholder="Password (min 6 characters)" style="padding:10px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;" />
+        <button id="sfAuthSubmitBtn" type="submit" style="padding:10px 14px;border:none;border-radius:8px;background:#1d36d8;color:#fff;font-weight:600;cursor:pointer;">Sign In</button>
       </form>
-      <div id="sfLoginError" style="margin-top:10px;font-size:13px;color:#dc2626;"></div>
+      <div id="sfAuthError" style="margin-top:10px;font-size:13px;color:#dc2626;"></div>
+      <div id="sfAuthInfo" style="margin-top:10px;font-size:13px;color:#16a34a;"></div>
     </div>
   `;
 
   document.body.appendChild(modal);
 
-  const form = modal.querySelector("#sfLoginForm");
-  const errBox = modal.querySelector("#sfLoginError");
+  const tabLogin = modal.querySelector("#sfTabLogin");
+  const tabSignup = modal.querySelector("#sfTabSignup");
+  const titleEl = modal.querySelector("#sfAuthTitle");
+  const submitBtn = modal.querySelector("#sfAuthSubmitBtn");
+  const form = modal.querySelector("#sfAuthForm");
+  const errBox = modal.querySelector("#sfAuthError");
+  const infoBox = modal.querySelector("#sfAuthInfo");
+
+  function setMode(nextMode) {
+    mode = nextMode;
+    errBox.textContent = "";
+    infoBox.textContent = "";
+
+    const isLogin = mode === "login";
+    titleEl.textContent = isLogin ? "StockFlow Sign In" : "Create StockFlow Account";
+    submitBtn.textContent = isLogin ? "Sign In" : "Create Account";
+
+    tabLogin.style.background = isLogin ? "#ffffff" : "transparent";
+    tabLogin.style.color = isLogin ? "#0f172a" : "#475569";
+    tabLogin.style.fontWeight = isLogin ? "700" : "600";
+    tabLogin.style.boxShadow = isLogin ? "0 1px 3px rgba(0,0,0,0.1)" : "none";
+
+    tabSignup.style.background = !isLogin ? "#ffffff" : "transparent";
+    tabSignup.style.color = !isLogin ? "#0f172a" : "#475569";
+    tabSignup.style.fontWeight = !isLogin ? "700" : "600";
+    tabSignup.style.boxShadow = !isLogin ? "0 1px 3px rgba(0,0,0,0.1)" : "none";
+  }
+
+  tabLogin.addEventListener("click", () => setMode("login"));
+  tabSignup.addEventListener("click", () => setMode("signup"));
+
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     errBox.textContent = "";
-    const email = modal.querySelector("#sfLoginEmail").value.trim();
-    const password = modal.querySelector("#sfLoginPassword").value;
+    infoBox.textContent = "";
+    submitBtn.disabled = true;
+
+    const email = modal.querySelector("#sfAuthEmail").value.trim();
+    const password = modal.querySelector("#sfAuthPassword").value;
+    const endpoint = mode === "login" ? "/api/auth/login" : "/api/auth/signup";
 
     try {
-      const res = await fetch("/api/auth/login", {
+      const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
       });
       const data = await res.json();
       if (!res.ok) {
-        errBox.textContent = data?.error || "Login failed";
+        errBox.textContent = data?.error || "Authentication failed";
+        submitBtn.disabled = false;
         return;
       }
 
       const accessToken = data?.session?.access_token || data?.access_token || "";
       if (!accessToken) {
-        errBox.textContent = "No session token returned from login";
+        infoBox.textContent = "Account created! Check your email to confirm, or switch to Sign In.";
+        submitBtn.disabled = false;
         return;
       }
 
@@ -113,11 +156,113 @@ function openAuthModal(message = "Sign in to your StockFlow account") {
       localStorage.setItem("stockflow_user", JSON.stringify(state.user));
 
       modal.remove();
-      showToast("Signed in");
+      showToast(mode === "login" ? "Signed in" : "Account created and signed in");
       await loadAllData();
       renderAll();
     } catch (err) {
-      errBox.textContent = err.message || "Network error during login";
+      errBox.textContent = err.message || "Network error";
+      submitBtn.disabled = false;
+    }
+  });
+}
+
+function initLoginPage() {
+  const form = document.querySelector("#loginForm");
+  if (!form) return;
+
+  const tabSignIn = document.querySelector("#tabSignIn");
+  const tabSignUp = document.querySelector("#tabSignUp");
+  const switchModeBtn = document.querySelector("#switchModeBtn");
+  const switchPrompt = document.querySelector("#switchPrompt");
+  const authTitle = document.querySelector("#authTitle");
+  const authSubmitBtn = document.querySelector("#authSubmitBtn");
+  const confirmRow = document.querySelector("#confirmPasswordRow");
+  const confirmInput = document.querySelector("#confirmPassword");
+  const authMessage = document.querySelector("#authMessage");
+
+  function setPageAuthMode(nextMode) {
+    const isLogin = nextMode === "login";
+    form.dataset.mode = nextMode;
+    authMessage.hidden = true;
+    authMessage.textContent = "";
+
+    tabSignIn?.classList.toggle("active", isLogin);
+    tabSignIn?.setAttribute("aria-selected", String(isLogin));
+    tabSignUp?.classList.toggle("active", !isLogin);
+    tabSignUp?.setAttribute("aria-selected", String(!isLogin));
+
+    if (authTitle) authTitle.textContent = isLogin ? "StockFlow Sign In" : "Create StockFlow Account";
+    if (authSubmitBtn) authSubmitBtn.textContent = isLogin ? "Sign In" : "Create Account";
+    if (switchPrompt) switchPrompt.textContent = isLogin ? "Need an account?" : "Already have an account?";
+    if (switchModeBtn) switchModeBtn.textContent = isLogin ? "Sign up with email" : "Sign in";
+
+    if (confirmRow) confirmRow.hidden = isLogin;
+    if (confirmInput) {
+      confirmInput.required = !isLogin;
+      if (isLogin) confirmInput.value = "";
+    }
+  }
+
+  tabSignIn?.addEventListener("click", () => setPageAuthMode("login"));
+  tabSignUp?.addEventListener("click", () => setPageAuthMode("signup"));
+  switchModeBtn?.addEventListener("click", () => {
+    setPageAuthMode(form.dataset.mode === "login" ? "signup" : "login");
+  });
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const mode = form.dataset.mode || "login";
+    const email = document.querySelector("#email")?.value.trim();
+    const password = document.querySelector("#password")?.value || "";
+    const confirmPassword = confirmInput?.value || "";
+
+    authMessage.hidden = true;
+
+    if (mode === "signup" && password !== confirmPassword) {
+      authMessage.className = "auth-message error";
+      authMessage.textContent = "Passwords do not match.";
+      authMessage.hidden = false;
+      return;
+    }
+
+    if (authSubmitBtn) authSubmitBtn.disabled = true;
+    const endpoint = mode === "login" ? "/api/auth/login" : "/api/auth/signup";
+
+    try {
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        authMessage.className = "auth-message error";
+        authMessage.textContent = data?.error || "Authentication failed.";
+        authMessage.hidden = false;
+        if (authSubmitBtn) authSubmitBtn.disabled = false;
+        return;
+      }
+
+      const accessToken = data?.session?.access_token || data?.access_token || "";
+      if (!accessToken) {
+        authMessage.className = "auth-message info";
+        authMessage.textContent = "Account created! Check your email to confirm, then sign in.";
+        authMessage.hidden = false;
+        if (authSubmitBtn) authSubmitBtn.disabled = false;
+        return;
+      }
+
+      state.token = accessToken;
+      state.user = data.user || null;
+      localStorage.setItem("stockflow_token", accessToken);
+      localStorage.setItem("stockflow_user", JSON.stringify(state.user));
+      window.location.href = "index.html";
+    } catch (err) {
+      authMessage.className = "auth-message error";
+      authMessage.textContent = err.message || "Network error.";
+      authMessage.hidden = false;
+      if (authSubmitBtn) authSubmitBtn.disabled = false;
     }
   });
 }
@@ -158,7 +303,6 @@ function findCartContainer() {
     document.querySelector("#cartBody") ||
     document.querySelector("#cart-body") ||
     document.querySelector("#posCartBody") ||
-    document.querySelector("#pos-cart-body") ||
     document.querySelector("[data-cart-body]")
   );
 }
@@ -168,62 +312,34 @@ function findInventoryContainer() {
     document.querySelector("#inventoryBody") ||
     document.querySelector("#inventory-body") ||
     document.querySelector("#stockBody") ||
-    document.querySelector("#stock-body") ||
     document.querySelector("[data-inventory-body]")
   );
 }
 
 function findPosClientSelect() {
-  const explicit =
+  return (
+    document.querySelector("#saleClient") ||
     document.querySelector("#posClientSelect") ||
     document.querySelector("#clientSelect") ||
-    document.querySelector("#posClient") ||
-    document.querySelector("#pos-client") ||
-    document.querySelector("select[name='client_id']") ||
-    document.querySelector("select[name='client']");
-  if (explicit) return explicit;
-
-  const selects = [...document.querySelectorAll("select")];
-  const walkInSelect = selects.find((s) =>
-    [...s.options].some((o) => /walk-?in/i.test(o.textContent || ""))
+    document.querySelector("select[name='client_id']")
   );
-  if (walkInSelect) return walkInSelect;
-
-  const paymentSelect = findPosPaymentSelect();
-  if (selects.length > 1 && paymentSelect) {
-    return selects.find((s) => s !== paymentSelect) || selects[0];
-  }
-  return selects[0] || null;
 }
 
 function findPosPaymentSelect() {
-  const explicit =
-    document.querySelector("#posPaymentSelect") ||
-    document.querySelector("#paymentStatus") ||
-    document.querySelector("#paymentSelect") ||
-    document.querySelector("#posPayment") ||
-    document.querySelector("select[name='payment_status']") ||
-    document.querySelector("select[name='payment']");
-  if (explicit) return explicit;
-
-  const selects = [...document.querySelectorAll("select")];
   return (
-    selects.find((s) =>
-      [...s.options].some((o) =>
-        /^(paid|partial|credit)$/i.test((o.value || o.textContent || "").trim())
-      )
-    ) || null
+    document.querySelector("#paymentStatus") ||
+    document.querySelector("#posPaymentSelect") ||
+    document.querySelector("#paymentSelect") ||
+    document.querySelector("select[name='payment_status']")
   );
 }
 
 function findPosPaidInput() {
   return (
+    document.querySelector("#amountPaid") ||
     document.querySelector("#sfPartialPaidInput") ||
     document.querySelector("#posAmountPaid") ||
-    document.querySelector("#amountPaid") ||
-    document.querySelector("#paidAmount") ||
-    document.querySelector("input[name='amount_paid']") ||
-    document.querySelector("input[name='amountPaid']")
+    document.querySelector("input[name='amount_paid']")
   );
 }
 
@@ -232,8 +348,22 @@ function syncPartialPaymentField() {
   if (!paymentSelect) return;
 
   const isPartial = (paymentSelect.value || "").toLowerCase() === "partial";
-  let wrap = document.querySelector("#sfPartialWrap");
+  const amountPaidRow = document.querySelector("#amountPaidRow");
+  const paidInput = findPosPaidInput();
 
+  if (amountPaidRow) {
+    amountPaidRow.style.display = isPartial ? "block" : "none";
+    if (isPartial && paidInput) {
+      const subtotal = state.cart.reduce(
+        (sum, item) => sum + Number(item.unit_price) * Number(item.qty),
+        0
+      );
+      if (subtotal > 0) paidInput.max = String(subtotal);
+    }
+    return;
+  }
+
+  let wrap = document.querySelector("#sfPartialWrap");
   if (!isPartial) {
     if (wrap) wrap.style.display = "none";
     return;
@@ -248,11 +378,8 @@ function syncPartialPaymentField() {
       <input id="sfPartialPaidInput" type="number" min="0" step="0.01" placeholder="Enter amount paid" style="padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;" />
     `;
     const targetParent = paymentSelect.closest("div")?.parentElement || paymentSelect.parentElement;
-    if (targetParent) {
-      targetParent.appendChild(wrap);
-    }
+    if (targetParent) targetParent.appendChild(wrap);
   }
-
   wrap.style.display = "flex";
 }
 
@@ -280,53 +407,28 @@ function populateClientDropdown() {
 function setCartTotals(subtotal) {
   const formatted = money(subtotal);
   const subEl =
+    document.querySelector("#subtotalVal") ||
     document.querySelector("#subtotalAmount") ||
-    document.querySelector("#cartSubtotal") ||
     document.querySelector("[data-subtotal]");
   const grandEl =
+    document.querySelector("#grandTotalVal") ||
     document.querySelector("#grandTotalAmount") ||
-    document.querySelector("#cartTotal") ||
     document.querySelector("[data-grand-total]");
 
   if (subEl) subEl.textContent = formatted;
   if (grandEl) grandEl.textContent = formatted;
-
-  const confirmBtn =
-    document.querySelector("#confirmSaleBtn") ||
-    document.querySelector("#confirm-sale-btn") ||
-    document.querySelector("button[onclick*='confirmSale']") ||
-    [...document.querySelectorAll("button")].find((b) =>
-      /confirm sale/i.test(b.textContent || "")
-    );
-
-  const posCard = confirmBtn?.closest("div")?.parentElement || confirmBtn?.closest("div");
-  if (posCard) {
-    posCard.querySelectorAll("div, tr, p").forEach((el) => {
-      const children = [...el.children];
-      if (children.length === 2) {
-        const leftText = (children[0].textContent || "").trim();
-        if (/^subtotal$/i.test(leftText)) {
-          children[1].textContent = formatted;
-        } else if (/^grand total$/i.test(leftText)) {
-          children[1].textContent = formatted;
-        }
-      }
-    });
-  }
 }
 
 function renderCatalog() {
   const catalogEl =
-    document.querySelector("#catalogItems") ||
-    document.querySelector("#catalog-items") ||
     document.querySelector("#posCatalog") ||
+    document.querySelector("#catalogItems") ||
     document.querySelector("[data-catalog]");
   if (!catalogEl) return;
 
   const searchInput =
-    document.querySelector("#posSearch") ||
-    document.querySelector("#catalogSearch") ||
-    document.querySelector("input[placeholder*='Search items']");
+    document.querySelector("#globalSearch") ||
+    document.querySelector("#posSearch");
   const q = (searchInput?.value || "").trim().toLowerCase();
 
   const filtered = state.products.filter(
@@ -347,7 +449,7 @@ function renderCatalog() {
       return `
         <div class="catalog-card" data-product-id="${escapeHtml(p.id)}" style="cursor:pointer;border:1px solid #e2e8f0;border-radius:10px;padding:12px;min-width:140px;background:#f8fafc;">
           <div style="font-weight:700;">${escapeHtml(p.name)}</div>
-          <div style="color:#2563eb;font-weight:600;margin:4px 0;">${money(p.unit_price)}</div>
+          <div style="color:#1d36d8;font-weight:600;margin:4px 0;">${money(p.unit_price)}</div>
           <div style="font-size:12px;color:${stock <= 0 ? "#dc2626" : "#475569"};">Stock: ${stock}</div>
         </div>
       `;
@@ -460,8 +562,8 @@ function renderInventoryTable() {
   if (!tbody) return;
 
   const searchInput =
-    document.querySelector("#inventorySearch") ||
-    document.querySelector("input[placeholder*='Search SKU']");
+    document.querySelector("#globalSearch") ||
+    document.querySelector("#inventorySearch");
   const q = (searchInput?.value || "").trim().toLowerCase();
 
   const items = state.products.filter(
@@ -522,15 +624,13 @@ function renderInventoryTable() {
 
 function renderClients() {
   const container =
-    document.querySelector("#clientsList") ||
     document.querySelector("#clientsBody") ||
-    document.querySelector("#clients-table-body") ||
-    document.querySelector("[data-clients-list]");
+    document.querySelector("#clientsList");
   if (!container) return;
 
   const searchInput =
-    document.querySelector("#clientSearch") ||
-    document.querySelector("input[placeholder*='Buyer Name']");
+    document.querySelector("#globalSearch") ||
+    document.querySelector("#clientSearch");
   const q = (searchInput?.value || "").trim().toLowerCase();
 
   const filteredClients = state.clients.filter(
@@ -540,15 +640,14 @@ function renderClients() {
       (c.phone && c.phone.toLowerCase().includes(q))
   );
 
+  const isTable = container.tagName === "TBODY";
+
   if (!filteredClients.length) {
-    container.innerHTML =
-      container.tagName === "TBODY"
-        ? `<tr><td colspan="4" style="text-align:center;color:#64748b;padding:12px;">No clients found</td></tr>`
-        : `<p style="color:#64748b;">No clients found.</p>`;
+    container.innerHTML = isTable
+      ? `<tr><td colspan="4" style="text-align:center;color:#64748b;padding:12px;">No clients found</td></tr>`
+      : `<p style="color:#64748b;">No clients found.</p>`;
     return;
   }
-
-  const isTable = container.tagName === "TBODY";
 
   container.innerHTML = filteredClients
     .map((c) => {
@@ -557,7 +656,7 @@ function renderClients() {
         due > 0
           ? `
             <input type="number" min="0.01" step="0.01" max="${due}" placeholder="Amount" class="pay-amt-input" data-id="${escapeHtml(c.id)}" style="width:92px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:6px;" />
-            <button type="button" class="pay-btn" data-id="${escapeHtml(c.id)}" style="padding:5px 10px;border-radius:6px;border:none;background:#2563eb;color:#fff;cursor:pointer;">Pay</button>
+            <button type="button" class="pay-btn" data-id="${escapeHtml(c.id)}" style="padding:5px 10px;border-radius:6px;border:none;background:#1d36d8;color:#fff;cursor:pointer;">Pay</button>
             <button type="button" class="settle-btn" data-id="${escapeHtml(c.id)}" style="padding:5px 10px;border-radius:6px;border:none;background:#16a34a;color:#fff;cursor:pointer;">Settle All</button>
           `
           : `<span style="color:#16a34a;font-size:13px;font-weight:600;">Cleared</span>`;
@@ -632,14 +731,21 @@ function renderClients() {
 function renderHistory() {
   const clientMap = Object.fromEntries(state.clients.map((c) => [c.id, c.name]));
   const productMap = Object.fromEntries(state.products.map((p) => [p.id, p.name]));
+  const searchInput = document.querySelector("#globalSearch");
+  const q = (searchInput?.value || "").trim().toLowerCase();
 
-  const salesBody =
-    document.querySelector("#salesHistoryBody") ||
-    document.querySelector("#historyBody") ||
-    document.querySelector("#sales-history-body");
+  const salesBody = document.querySelector("#salesHistoryBody");
   if (salesBody) {
-    salesBody.innerHTML = state.sales.length
-      ? state.sales
+    const filteredSales = state.sales.filter((s) => {
+      if (!q) return true;
+      const clientLabel = (s.client_id ? clientMap[s.client_id] : "Walk-in Client") || "";
+      return (
+        clientLabel.toLowerCase().includes(q) ||
+        String(s.payment_status || "").toLowerCase().includes(q)
+      );
+    });
+    salesBody.innerHTML = filteredSales.length
+      ? filteredSales
           .map(
             (s) => `
           <tr>
@@ -655,13 +761,18 @@ function renderHistory() {
       : `<tr><td colspan="5" style="text-align:center;color:#64748b;">No sales yet</td></tr>`;
   }
 
-  const movementsBody =
-    document.querySelector("#movementsBody") ||
-    document.querySelector("#stockMovementsBody") ||
-    document.querySelector("#movements-table-body");
+  const movementsBody = document.querySelector("#movementsBody");
   if (movementsBody) {
-    movementsBody.innerHTML = state.movements.length
-      ? state.movements
+    const filteredMovements = state.movements.filter((m) => {
+      if (!q) return true;
+      const itemLabel = productMap[m.product_id] || m.product_id || "";
+      return (
+        itemLabel.toLowerCase().includes(q) ||
+        String(m.reason || "").toLowerCase().includes(q)
+      );
+    });
+    movementsBody.innerHTML = filteredMovements.length
+      ? filteredMovements
           .map((m) => {
             const delta = Number(m.delta || 0);
             return `
@@ -677,13 +788,18 @@ function renderHistory() {
       : `<tr><td colspan="4" style="text-align:center;color:#64748b;">No stock movements yet</td></tr>`;
   }
 
-  const paymentsBody =
-    document.querySelector("#debtPaymentsBody") ||
-    document.querySelector("#paymentsBody") ||
-    document.querySelector("#payments-table-body");
+  const paymentsBody = document.querySelector("#paymentsBody");
   if (paymentsBody) {
-    paymentsBody.innerHTML = state.payments.length
-      ? state.payments
+    const filteredPayments = state.payments.filter((p) => {
+      if (!q) return true;
+      const clientLabel = clientMap[p.client_id] || "";
+      return (
+        clientLabel.toLowerCase().includes(q) ||
+        String(p.note || "").toLowerCase().includes(q)
+      );
+    });
+    paymentsBody.innerHTML = filteredPayments.length
+      ? filteredPayments
           .map(
             (p) => `
           <tr>
@@ -700,31 +816,32 @@ function renderHistory() {
 }
 
 function ensureAiGuideWidget() {
+  if (document.body?.dataset?.page === "login") return;
   if (document.querySelector("#sfAiToggleBtn")) return;
 
   const tourSteps = [
     {
       title: "1. Point of Sale (POS)",
       text: "Click catalog items to add them to Current Sale, verify Subtotal and Grand Total, choose a client if needed, and pick Paid, Partial (enter Amount Paid Now), or Credit before clicking Confirm Sale.",
-      targetSelector: "#confirmSaleBtn, #confirm-sale-btn, button[onclick*='confirmSale']",
+      targetSelector: "#confirmSaleBtn",
       pageHref: "index.html",
     },
     {
       title: "2. Inventory & Stock Movements",
       text: "Add new products with SKU, price, and opening stock, or click + Restock to add stock. Stock quantities calculate automatically from stock_movements.",
-      targetSelector: "#inventoryBody, #inventory-body, #stockBody",
+      targetSelector: "#inventoryBody",
       pageHref: "inventory.html",
     },
     {
       title: "3. Clients & Debt Repayments",
       text: "Any unpaid portion from Partial or Credit sales adds to a client's Balance Due. On Clients, enter an amount and click Pay for a partial repayment, or click Settle All to clear the balance.",
-      targetSelector: "#clientsList, #clientsBody, #clients-table-body",
+      targetSelector: "#clientsBody",
       pageHref: "clients.html",
     },
     {
       title: "4. History Logs",
-      text: "Check Recent Sales History for payment statuses and amounts paid, Stock Movements Log for positive/negative deltas, and Debt Payments Log for client repayments.",
-      targetSelector: "#salesHistoryBody, #historyBody, #debtPaymentsBody",
+      text: "Check Recent Sales History for payment statuses and amounts paid, Debt Payments Log for client repayments, and Stock Movements Log for positive/negative deltas.",
+      targetSelector: "#salesHistoryBody",
       pageHref: "history.html",
     },
   ];
@@ -759,19 +876,22 @@ function ensureAiGuideWidget() {
 
     const isLast = tourIndex === tourSteps.length - 1;
     const currentPath = (window.location.pathname || "").toLowerCase();
-    const onTargetPage = !step.pageHref || currentPath.endsWith(`/${step.pageHref}`) || (step.pageHref === "index.html" && (currentPath === "/" || currentPath === ""));
+    const onTargetPage =
+      !step.pageHref ||
+      currentPath.endsWith(`/${step.pageHref}`) ||
+      (step.pageHref === "index.html" && (currentPath === "/" || currentPath === ""));
 
     msgBox.innerHTML += `
       <div class="sf-tour-card" style="margin-bottom:10px;background:linear-gradient(135deg, #eef2ff 0%, #f5f3ff 100%);border:1px solid #c4b5fd;color:#1e1b4b;padding:11px 12px;border-radius:12px;">
         <div style="font-weight:700;font-size:13.5px;margin-bottom:4px;color:#4c1d95;">${escapeHtml(step.title)}</div>
         <div style="font-size:13px;line-height:1.45;">${escapeHtml(step.text)}</div>
         <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center;">
-          <button type="button" class="sf-tour-next" style="padding:5px 11px;border:none;border-radius:8px;background:linear-gradient(135deg, #2563eb 0%, #7c3aed 100%);color:#fff;font-size:12px;font-weight:700;cursor:pointer;">
+          <button type="button" class="sf-tour-next" style="padding:5px 11px;border:none;border-radius:8px;background:linear-gradient(135deg, #1d36d8 0%, #7c3aed 100%);color:#fff;font-size:12px;font-weight:700;cursor:pointer;">
             ${isLast ? "Finish Tour" : "Next Step"}
           </button>
           ${
             !onTargetPage && step.pageHref
-              ? `<a href="${escapeHtml(step.pageHref)}" style="font-size:12px;font-weight:600;color:#2563eb;text-decoration:underline;">Open ${escapeHtml(step.pageHref)}</a>`
+              ? `<a href="${escapeHtml(step.pageHref)}" style="font-size:12px;font-weight:600;color:#1d36d8;text-decoration:underline;">Open ${escapeHtml(step.pageHref)}</a>`
               : ""
           }
           <button type="button" class="sf-tour-stop" style="padding:5px 9px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#475569;font-size:12px;cursor:pointer;">Exit</button>
@@ -817,7 +937,7 @@ function ensureAiGuideWidget() {
     padding: 12px 18px;
     border-radius: 999px;
     border: 1px solid rgba(255, 255, 255, 0.25);
-    background: linear-gradient(135deg, #2563eb 0%, #7c3aed 100%);
+    background: linear-gradient(135deg, #1d36d8 0%, #7c3aed 100%);
     color: #ffffff;
     font-size: 14px;
     font-weight: 700;
@@ -855,7 +975,7 @@ function ensureAiGuideWidget() {
   `;
 
   panel.innerHTML = `
-    <div style="background:linear-gradient(135deg, #1d4ed8 0%, #6d28d9 100%);color:#ffffff;padding:13px 16px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+    <div style="background:linear-gradient(135deg, #0f194a 0%, #6d28d9 100%);color:#ffffff;padding:13px 16px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
       <div style="display:flex;align-items:center;gap:8px;">
         <span style="font-size:16px;">✨</span>
         <strong style="font-size:15px;">StockFlow AI Guide</strong>
@@ -872,7 +992,7 @@ function ensureAiGuideWidget() {
     </div>
     <form id="sfAiForm" style="display:flex;gap:8px;padding:12px;border-top:1px solid #e2e8f0;background:#ffffff;">
       <input id="sfAiInput" type="text" placeholder="Ask StockFlow AI or type 'tour'..." style="flex:1;padding:9px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:13.5px;outline:none;" />
-      <button type="submit" style="padding:9px 14px;border:none;border-radius:10px;background:linear-gradient(135deg, #2563eb 0%, #7c3aed 100%);color:#ffffff;font-weight:700;font-size:13px;cursor:pointer;">Send</button>
+      <button type="submit" style="padding:9px 14px;border:none;border-radius:10px;background:linear-gradient(135deg, #1d36d8 0%, #7c3aed 100%);color:#ffffff;font-weight:700;font-size:13px;cursor:pointer;">Send</button>
     </form>
   `;
 
@@ -906,7 +1026,7 @@ function ensureAiGuideWidget() {
     input.value = "";
     msgBox.innerHTML += `
       <div style="margin-bottom:10px;text-align:right;">
-        <span style="display:inline-block;background:#2563eb;color:#ffffff;padding:8px 12px;border-radius:12px 12px 2px 12px;max-width:85%;text-align:left;">
+        <span style="display:inline-block;background:#1d36d8;color:#ffffff;padding:8px 12px;border-radius:12px 12px 2px 12px;max-width:85%;text-align:left;">
           ${escapeHtml(prompt)}
         </span>
       </div>
@@ -990,7 +1110,7 @@ async function confirmSale() {
     });
 
     state.cart = [];
-    if (paidInput) paidInput.value = "";
+    if (paidInput) paidInput.value = "0";
     renderCart();
 
     await loadAllData();
@@ -1062,45 +1182,27 @@ function bindEvents() {
     });
   }
 
-  const searchInput =
-    document.querySelector("#posSearch") ||
-    document.querySelector("#catalogSearch") ||
-    document.querySelector("input[placeholder*='Search items']");
-  if (searchInput && !searchInput.dataset.bound) {
-    searchInput.dataset.bound = "true";
-    searchInput.addEventListener("input", renderCatalog);
-  }
-
-  const invSearch =
-    document.querySelector("#inventorySearch") ||
-    document.querySelector("input[placeholder*='Search SKU']");
-  if (invSearch && !invSearch.dataset.bound) {
-    invSearch.dataset.bound = "true";
-    invSearch.addEventListener("input", renderInventoryTable);
-  }
-
-  const clientSearch =
-    document.querySelector("#clientSearch") ||
-    document.querySelector("input[placeholder*='Buyer Name']");
-  if (clientSearch && !clientSearch.dataset.bound) {
-    clientSearch.dataset.bound = "true";
-    clientSearch.addEventListener("input", renderClients);
+  const globalSearch = document.querySelector("#globalSearch");
+  if (globalSearch && !globalSearch.dataset.bound) {
+    globalSearch.dataset.bound = "true";
+    globalSearch.addEventListener("input", () => {
+      renderCatalog();
+      renderInventoryTable();
+      renderClients();
+      renderHistory();
+    });
   }
 
   const clientForm =
     document.querySelector("#addClientForm") ||
-    document.querySelector("#clientForm") ||
-    document.querySelector("input[name='phone']")?.closest("form") ||
-    document.querySelector("input[placeholder*='Phone']")?.closest("form");
+    document.querySelector("#clientForm");
   if (clientForm && !clientForm.dataset.bound) {
     clientForm.dataset.bound = "true";
     clientForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const fd = new FormData(clientForm);
-      const nameInput = clientForm.querySelector("input[name='name'], input[type='text']");
-      const phoneInput = clientForm.querySelector(
-        "input[name='phone'], input[type='tel'], input[type='number']"
-      );
+      const nameInput = clientForm.querySelector("#clientName, input[name='name']");
+      const phoneInput = clientForm.querySelector("#clientPhone, input[name='phone']");
       const name = (fd.get("name") || nameInput?.value || "").toString().trim();
       const phone = (fd.get("phone") || phoneInput?.value || "").toString().trim() || null;
       if (!name) {
@@ -1127,8 +1229,7 @@ function bindEvents() {
   const productForm =
     document.querySelector("#addProductForm") ||
     document.querySelector("#productForm") ||
-    document.querySelector("input[name='sku']")?.closest("form") ||
-    document.querySelector("input[placeholder*='SKU']")?.closest("form");
+    document.querySelector("input[name='sku']")?.closest("form");
   if (productForm && !productForm.dataset.bound) {
     productForm.dataset.bound = "true";
     productForm.addEventListener("submit", async (e) => {
@@ -1177,6 +1278,11 @@ function bindEvents() {
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
+  if (document.body?.dataset?.page === "login") {
+    initLoginPage();
+    return;
+  }
+
   bindEvents();
   ensureAiGuideWidget();
   renderCart();

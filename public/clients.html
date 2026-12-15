@@ -36,17 +36,6 @@
             <input id="globalSearch" type="search" placeholder="Search clients by name or phone..." />
           </div>
         </div>
-        <table>
-  <thead>
-    <tr>
-      <th>Buyer Name</th>
-      <th>Phone</th>
-      <th>Balance Due</th>
-      <th>Action</th>
-    </tr>
-  </thead>
-  <tbody id="clientsBody"></tbody>
-</table>
       </header>
       <main class="content">
         <div class="two-col">
@@ -58,6 +47,7 @@
                   <th>Buyer Name</th>
                   <th>Phone</th>
                   <th>Balance Due</th>
+                  <th>Action</th>
                 </tr>
               </thead>
               <tbody id="clientsBody"></tbody>
@@ -68,11 +58,11 @@
             <form id="addClientForm">
               <div class="form-row">
                 <label for="clientName">Full Name</label>
-                <input id="clientName" type="text" required />
+                <input id="clientName" name="name" type="text" required />
               </div>
               <div class="form-row">
                 <label for="clientPhone">Phone Number</label>
-                <input id="clientPhone" type="text" />
+                <input id="clientPhone" name="phone" type="text" />
               </div>
               <button class="btn btn-primary" type="submit">Add Client</button>
             </form>
