@@ -163,7 +163,7 @@ function openAuthModal(message = "Sign in or create a StockFlow account") {
       submitBtn.disabled = false;
     }
   });
-
+}
 
 async function api(url, options = {}) {
   const headers = {
