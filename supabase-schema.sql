@@ -48,28 +48,47 @@ create table if not exists sale_items (
   sold_price numeric(12,2) not null check (sold_price >= 0)
 );
 
+create table if not exists client_payments (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null,
+  client_id uuid not null references clients (id) on delete cascade,
+  amount numeric(12,2) not null check (amount > 0),
+  note text,
+  created_at timestamptz not null default now()
+);
+
 alter table products enable row level security;
 alter table clients enable row level security;
 alter table stock_movements enable row level security;
 alter table sales enable row level security;
 alter table sale_items enable row level security;
+alter table client_payments enable row level security;
 
+drop policy if exists "owner_products" on products;
 create policy "owner_products" on products
   for all using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
 
+drop policy if exists "owner_clients" on clients;
 create policy "owner_clients" on clients
   for all using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
 
+drop policy if exists "owner_movements" on stock_movements;
 create policy "owner_movements" on stock_movements
   for all using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
 
+drop policy if exists "owner_sales" on sales;
 create policy "owner_sales" on sales
   for all using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
 
+drop policy if exists "owner_sale_items" on sale_items;
 create policy "owner_sale_items" on sale_items
   for all using (
     exists (select 1 from sales s where s.id = sale_items.sale_id and s.owner_id = auth.uid())
   );
+
+drop policy if exists "owner_client_payments" on client_payments;
+create policy "owner_client_payments" on client_payments
+  for all using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
 
 create or replace function confirm_sale(
   p_owner_id uuid,
@@ -147,3 +166,53 @@ begin
   return v_sale_id;
 end;
 $$;
+
+create or replace function record_client_payment(
+  p_owner_id uuid,
+  p_client_id uuid,
+  p_amount numeric,
+  p_note text default null
+) returns numeric
+language plpgsql
+security definer
+as $$
+declare
+  v_balance numeric(12,2);
+  v_applied numeric(12,2);
+  v_new_balance numeric(12,2);
+begin
+  if p_amount is null or p_amount <= 0 then
+    raise exception 'Payment amount must be greater than zero';
+  end if;
+
+  select balance_due into v_balance
+  from clients
+  where id = p_client_id and owner_id = p_owner_id
+  for update;
+
+  if not found then
+    raise exception 'Client not found';
+  end if;
+
+  if v_balance <= 0 then
+    raise exception 'Client has no balance due';
+  end if;
+
+  v_applied := least(v_balance, p_amount);
+  v_new_balance := v_balance - v_applied;
+
+  update clients
+  set balance_due = v_new_balance
+  where id = p_client_id and owner_id = p_owner_id;
+
+  insert into client_payments (owner_id, client_id, amount, note)
+  values (p_owner_id, p_client_id, v_applied, p_note);
+
+  return v_new_balance;
+end;
+$$;
+
+grant usage on schema public to postgres, anon, authenticated, service_role;
+grant all on all tables in schema public to postgres, service_role;
+grant all on all sequences in schema public to postgres, service_role;
+grant all on all routines in schema public to postgres, service_role;
